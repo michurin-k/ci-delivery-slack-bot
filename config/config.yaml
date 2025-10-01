@@ -1,0 +1,27 @@
+teamcity:
+  # Список сборок для мониторинга
+  builds:
+    - group: "Run Merge"
+      configurations:
+        - id: "Fishdom_Vso_RunMergeScript"
+          name: "Fishdom"
+          branches: ["tmp/tech/vso-integration-2025.3"]
+        - id: "GardenScapes_GardenscapesV2_Vso_WipRunMergeScript"
+          name: "GardenScapes"
+          branches: ["tmp/tech/vso-integration-2025.3"]
+        - id: "Homescapes_Vso_RunMergeScript"
+          name: "Homescapes"
+          branches: ["tmp/tech/vso-integration-2025.3"]
+        - id: "Township_Vso_RunMergeScript"
+          name: "Township"
+          branches: ["tmp/tech/vso-integration-2025.3"]
+        - id: "Zagrava_PocketFishdom_Vso_RunMergeScript"
+          name: "AquaMatch"
+          branches: [ "tmp/tech/vso-integration-2025.3" ]
+slack:
+  # Каналы для отправки отчетов
+  channels:
+    - "#ci-pd-test-ch"
+  
+  # Заголовок отчета
+  report_title: "Daily Build Status Report"
