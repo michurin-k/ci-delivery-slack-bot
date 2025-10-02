@@ -39,8 +39,8 @@ teamcity:
 slack:
   # Каналы для отправки отчетов
   channels:
-    - "#ci-pd-test-ch"
-#    - "#vso-delivery-alerts"
+#    - "#ci-pd-test-ch"
+    - "#vso-delivery-alerts"
     - "U07KUJ2G0SD"
   
   # Заголовок отчета
