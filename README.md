@@ -33,6 +33,14 @@
 
 ## 🛠️ Установка
 
+### Требования
+
+- Python 3.10+
+- Poetry (рекомендуется) или pip
+- TeamCity с включенным REST API
+- Slack Bot с правами на отправку сообщений
+- Asana Personal Access Token (опционально)
+
 ### 1. Клонирование репозитория
 
 ```bash
@@ -42,15 +50,33 @@ cd teamcity-slack-reporter
 
 ### 2. Установка зависимостей
 
+#### Вариант A: С Poetry (рекомендуется)
+
 ```bash
+# Установите Poetry, если еще не установлен
+curl -sSL https://install.python-poetry.org | python3 -
+
+# Установите зависимости
+poetry install
+
+# Активируйте виртуальное окружение
+poetry shell
+```
+
+#### Вариант B: С pip
+
+```bash
+# Создайте виртуальное окружение
+python -m venv venv
+source venv/bin/activate  # Linux/Mac
+# или
+venv\Scripts\activate  # Windows
+
+# Установите зависимости
 pip install -r requirements.txt
 ```
 
-Или с поддержкой .env файла:
-
-```bash
-pip install -r requirements.txt python-dotenv
-```
+Подробнее о работе с Poetry см. [POETRY_MIGRATION.md](POETRY_MIGRATION.md)
 
 ### 3. Настройка Slack Bot
 
@@ -132,37 +158,126 @@ asana:
 
 ## 🏃 Запуск
 
-### Тестирование компонентов
+### Локальный запуск
+
+#### С Poetry (рекомендуется)
 
 ```bash
-python test_components.py
+# Активировать окружение и запустить
+poetry shell
+python src/main.py
+
+# Или напрямую через Poetry
+poetry run python src/main.py
+
+# Или используя определенный скрипт
+poetry run teamcity-reporter
 ```
 
-### Запуск отчета
+#### С pip/venv
 
 ```bash
+# Активировать виртуальное окружение
+source venv/bin/activate  # Linux/Mac
+# или
+venv\Scripts\activate  # Windows
+
+# Запустить приложение
 python src/main.py
 ```
 
-### Запуск через Docker
-
-```dockerfile
-FROM python:3.10-slim
-
-WORKDIR /app
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY . .
-
-CMD ["python", "src/main.py"]
-```
+#### Тестирование компонентов
 
 ```bash
-docker build -t teamcity-slack-reporter .
-docker run --env-file .env teamcity-slack-reporter
+# С Poetry
+poetry run python test_components.py
+
+# С pip
+python test_components.py
 ```
+
+### Запуск через Docker 🐳
+
+#### Вариант 1: Используя готовый скрипт (рекомендуется)
+
+```bash
+# Сборка образа
+./docker-run.sh build
+
+# Запуск контейнера (foreground)
+./docker-run.sh run
+
+# Запуск в фоне
+./docker-run.sh run-detached
+
+# Просмотр логов
+./docker-run.sh logs
+
+# Остановка
+./docker-run.sh stop
+
+# Очистка
+./docker-run.sh clean
+```
+
+#### Вариант 2: Используя Makefile
+
+```bash
+# Сборка образа
+make build
+
+# Запуск контейнера
+make run
+
+# Запуск в фоне
+make run-bg
+
+# Просмотр логов
+make logs
+
+# Остановка
+make stop
+
+# Очистка
+make clean
+```
+
+#### Вариант 3: Напрямую через Docker
+
+```bash
+# Сборка
+docker build -t teamcity-slack-reporter:latest .
+
+# Запуск
+docker run --env-file .env teamcity-slack-reporter:latest
+```
+
+#### Вариант 4: Docker Compose
+
+```bash
+# Запуск
+docker-compose up
+
+# Запуск в фоне
+docker-compose up -d
+
+# Остановка
+docker-compose down
+```
+
+### Настройка для cron/schedule
+
+Для регулярного запуска добавьте в crontab:
+
+```bash
+# Ежедневно в 9:00
+0 9 * * * cd /path/to/teamcity-slack-reporter && ./docker-run.sh run-detached
+
+# Каждые 4 часа
+0 */4 * * * cd /path/to/teamcity-slack-reporter && docker-compose up
+```
+
+Или используйте TeamCity Build Configuration (см. раздел "Настройка в TeamCity" ниже).
 
 ## 📊 Формат отчета в Slack
 

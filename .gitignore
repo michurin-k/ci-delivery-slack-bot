@@ -1,17 +1,52 @@
+# Environment variables
 .env
+.env.*
+
+# Python virtual environments
 venv/
+env/
+ENV/
+.venv
+
+# Poetry
+poetry.lock  # Uncomment if you want to commit lock file
+.poetry/
+
+# Python cache
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
 *.so
+
+# Distribution / packaging
 *.egg
 *.egg-info/
 dist/
 build/
+wheels/
+
+# IDEs
 .idea/
 .vscode/
-*.log
 *.swp
+*.swo
+
+# Logs
+*.log
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.tox/
+
+# Debug scripts
+debug_*.py
+test_*.py

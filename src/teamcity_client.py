@@ -41,6 +41,17 @@ class TeamCityClient:
         })
         self.logger = logging.getLogger(__name__)
     
+    def _fix_build_url(self, url: str) -> str:
+        """Fix build URL to use the correct domain"""
+        # Replace teamcity.playrix.com with the domain from base_url
+        if url and 'teamcity.playrix.com' in url:
+            # Extract domain from base_url (e.g., https://teamcity.local.playrix.com)
+            from urllib.parse import urlparse
+            parsed = urlparse(self.base_url)
+            correct_domain = f"{parsed.scheme}://{parsed.netloc}"
+            url = url.replace('https://teamcity.playrix.com', correct_domain)
+        return url
+    
     def _make_request(self, endpoint: str, params: Optional[Dict] = None) -> Optional[Dict]:
         """Make HTTP request to TeamCity API"""
         url = f"{self.base_url}/app/rest/{endpoint}"
@@ -67,7 +78,7 @@ class TeamCityClient:
         # Fetch last build with ANY status for the specified branch
         endpoint = f"buildTypes/id:{config_id}/builds"
         params = {
-            'locator': f'{branch_locator},count:1',  # Get last build regardless of status
+            'locator': f'{branch_locator},defaultFilter:false,count:1',  # IMPORTANT: defaultFilter:false to include canceled/failed builds
             'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
         }
         
@@ -79,7 +90,7 @@ class TeamCityClient:
         
         # Get the most recent build regardless of branch
         recent_params = {
-            'locator': 'count:1',
+            'locator': 'defaultFilter:false,count:1',
             'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
         }
         recent_data = self._make_request(endpoint, recent_params)
@@ -117,7 +128,7 @@ class TeamCityClient:
         
         # Get last successful build for the branch
         success_params = {
-            'locator': f'{branch_locator},status:SUCCESS,count:1',
+            'locator': f'{branch_locator},status:SUCCESS,defaultFilter:false,count:1',
             'fields': 'build(finishDate)'
         }
         
@@ -129,6 +140,9 @@ class TeamCityClient:
                 last_success_date = self._parse_date(success_date_str)
         
         # Parse build data
+        build_url = last_build.get('webUrl', f"{self.base_url}/buildConfiguration/{config_id}")
+        build_url = self._fix_build_url(build_url)
+        
         return BuildStatus(
             build_id=last_build['id'],
             config_id=config_id,
@@ -138,7 +152,7 @@ class TeamCityClient:
             branch=last_build.get('branchName', branch),
             last_build_date=self._parse_date(last_build.get('finishDate', '')),
             last_success_date=last_success_date,
-            build_url=last_build.get('webUrl', f"{self.base_url}/buildConfiguration/{config_id}"),
+            build_url=build_url,
             build_number=last_build.get('number', 'N/A'),
             has_recent_builds_other_branch=has_recent_other,
             latest_other_branch=latest_other_branch
