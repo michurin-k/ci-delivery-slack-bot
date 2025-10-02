@@ -9,7 +9,7 @@ ENV/
 .venv
 
 # Poetry
-poetry.lock  # Uncomment if you want to commit lock file
+# poetry.lock  # Commit this file for reproducible builds
 .poetry/
 
 # Python cache
