@@ -50,59 +50,52 @@ class TeamCityClient:
             self.logger.error(f"TeamCity API request failed: {e}")
             return None
     
-    def get_build_status(self, config_id: str, config_name: str, 
-                        group: str, branches: List[str]) -> List[BuildStatus]:
-        """Get build status for specified configuration and branches"""
-        statuses = []
+    def get_build_status(self, config_id: str, branch: str, config_name: str, group: str) -> Optional[BuildStatus]:
+        """Get build status for specified configuration and branch"""
         
-        for branch in branches:
-            # Get last build for branch
-            branch_locator = f"branch:{branch}" if branch != "master" else "branch:default:any"
-            
-            # Fetch last build
-            endpoint = f"buildTypes/id:{config_id}/builds"
-            params = {
-                'locator': f'{branch_locator},count:1',
-                'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
-            }
-            
-            data = self._make_request(endpoint, params)
-            if not data or 'build' not in data or len(data['build']) == 0:
-                self.logger.warning(f"No builds found for {config_id} on branch {branch}")
-                continue
-            
-            last_build = data['build'][0]
-            
-            # Get last successful build
-            success_params = {
-                'locator': f'{branch_locator},status:SUCCESS,count:1',
-                'fields': 'build(finishDate)'
-            }
-            
-            success_data = self._make_request(endpoint, success_params)
-            last_success_date = None
-            if success_data and 'build' in success_data and len(success_data['build']) > 0:
-                success_date_str = success_data['build'][0].get('finishDate')
-                if success_date_str:
-                    last_success_date = self._parse_date(success_date_str)
-            
-            # Parse build data
-            status = BuildStatus(
-                build_id=last_build['id'],
-                config_id=config_id,
-                config_name=config_name,
-                group=group,
-                status=last_build['status'],
-                branch=last_build.get('branchName', branch),
-                last_build_date=self._parse_date(last_build.get('finishDate', '')),
-                last_success_date=last_success_date,
-                build_url=last_build.get('webUrl', ''),
-                build_number=last_build.get('number', 'N/A')
-            )
-            
-            statuses.append(status)
+        # Get last build for branch
+        branch_locator = f"branch:{branch}" if branch != "master" else "branch:default:any"
         
-        return statuses
+        # Fetch last build
+        endpoint = f"buildTypes/id:{config_id}/builds"
+        params = {
+            'locator': f'{branch_locator},count:1',
+            'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
+        }
+        
+        data = self._make_request(endpoint, params)
+        if not data or 'build' not in data or len(data['build']) == 0:
+            self.logger.warning(f"No builds found for {config_id} on branch {branch}")
+            return None
+        
+        last_build = data['build'][0]
+        
+        # Get last successful build
+        success_params = {
+            'locator': f'{branch_locator},status:SUCCESS,count:1',
+            'fields': 'build(finishDate)'
+        }
+        
+        success_data = self._make_request(endpoint, success_params)
+        last_success_date = None
+        if success_data and 'build' in success_data and len(success_data['build']) > 0:
+            success_date_str = success_data['build'][0].get('finishDate')
+            if success_date_str:
+                last_success_date = self._parse_date(success_date_str)
+        
+        # Parse build data
+        return BuildStatus(
+            build_id=last_build['id'],
+            config_id=config_id,
+            config_name=config_name,
+            group=group,
+            status=last_build['status'],
+            branch=last_build.get('branchName', branch),
+            last_build_date=self._parse_date(last_build.get('finishDate', '')),
+            last_success_date=last_success_date,
+            build_url=last_build.get('webUrl', ''),
+            build_number=last_build.get('number', 'N/A')
+        )
     
     def _parse_date(self, date_str: str) -> Optional[datetime]:
         """Parse TeamCity date string"""

@@ -4,11 +4,12 @@ Slack reporter for sending formatted build status reports
 
 import logging
 from datetime import datetime, timezone
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
 from teamcity_client import BuildStatus
+from asana_client import AsanaProjectStats, AsanaReportFormatter
 
 
 class SlackReporter:
@@ -19,9 +20,10 @@ class SlackReporter:
         self.logger = logging.getLogger(__name__)
     
     def send_report(self, statuses: List[BuildStatus], channels: List[str], 
-                   report_title: str) -> bool:
-        """Send formatted report to Slack channels"""
-        blocks = self._create_report_blocks(statuses, report_title)
+                   report_title: str, asana_stats: Optional[AsanaProjectStats] = None,
+                   asana_project_name: str = None, section_mapping: Dict[str, str] = None) -> bool:
+        """Send formatted report to Slack channels with optional Asana statistics"""
+        blocks = self._create_report_blocks(statuses, report_title, asana_stats, asana_project_name, section_mapping)
         
         success = True
         for channel in channels:
@@ -39,7 +41,8 @@ class SlackReporter:
         return success
     
     def _create_report_blocks(self, statuses: List[BuildStatus], 
-                              report_title: str) -> List[Dict[str, Any]]:
+                              report_title: str, asana_stats: Optional[AsanaProjectStats] = None,
+                              asana_project_name: str = None, section_mapping: Dict[str, str] = None) -> List[Dict[str, Any]]:
         """Create Slack Block Kit blocks for the report"""
         blocks = []
         
@@ -78,6 +81,13 @@ class SlackReporter:
             # Build statuses - using full width sections instead of fields
             for status in group_statuses:
                 blocks.extend(self._create_build_blocks_compact(status))
+        
+        # Add Asana stats if provided
+        if asana_stats and asana_project_name:
+            asana_blocks = AsanaReportFormatter.create_stats_blocks(
+                asana_stats, asana_project_name, section_mapping
+            )
+            blocks.extend(asana_blocks)
         
         # Footer
         blocks.append({"type": "divider"})
@@ -186,7 +196,7 @@ class SlackReporter:
         success_style = ""
         # Create single-line compact format
 
-        build_line = f"{build_indicator} *Last Build:* {build_style}{build_num} | {last_build_str} | {build_style} _{build_time_ago} ago_  "
+        build_line = f"{build_indicator}*Last Build:* {build_style}{build_num} | {last_build_str} | {build_style}_{build_time_ago} ago_  "
         success_line = f"*Last Success:* {success_style}{last_success_str} | {success_style}_{success_time_ago}_"
         
         # Main section with build info on single line
@@ -194,7 +204,7 @@ class SlackReporter:
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": f"{name_emoji} *{status.config_name}* `{status.branch}` {teamcity_link}\n{build_line}{success_line}"
+                "text": f"{name_emoji} *{status.config_name}* {build_line}{success_line}"
             }
         })
         

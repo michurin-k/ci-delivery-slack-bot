@@ -1,24 +1,37 @@
-# TeamCity Slack Reporter
+# TeamCity Slack Reporter with Asana Integration 📊
 
-Автоматизированный инструмент для мониторинга статусов сборок TeamCity и отправки красивых отчетов в Slack каналы.
+Автоматизированная система мониторинга статусов сборок TeamCity и задач Asana с отправкой отчетов в Slack.
 
 ## 🚀 Возможности
 
-- ✅ Мониторинг множества сборок TeamCity
-- 🌳 Фильтрация по веткам
+### TeamCity Integration
+- ✅ Получение статусов сборок из TeamCity REST API
+- 🔍 Фильтрация по веткам
 - 📊 Группировка сборок по категориям
-- 🎨 Rich-форматирование с использованием Slack Block Kit
-- 📨 Отправка в несколько Slack каналов
-- 🔄 Запуск по расписанию через TeamCity
-- 📝 Детальное логирование
+- ⏰ Отслеживание времени последней успешной сборки
+
+### Asana Integration (NEW!)
+- 📋 Получение задач из проекта Asana
+- 🚨 Выявление "stale" задач (>1 день без исполнителя)
+- 🔴 Отслеживание просроченных задач
+- 📊 Группировка по Tech Project (custom field)
+- 🗂️ Маппинг секций Asana на билды TeamCity
+- 👥 Статистика по исполнителям
+
+### Slack Reporting
+- 💬 Rich-форматирование сообщений (Block Kit)
+- 📢 Отправка в несколько каналов
+- 🔗 Прямые ссылки на билды и задачи
+- 📈 Визуальные индикаторы статусов
 
 ## 📋 Требования
 
-- Python 3.8+
-- TeamCity с REST API доступом
+- Python 3.10+
+- TeamCity с включенным REST API
 - Slack Bot с правами на отправку сообщений
+- Asana Personal Access Token (для интеграции с Asana)
 
-## 🛠 Установка
+## 🛠️ Установка
 
 ### 1. Клонирование репозитория
 
@@ -33,17 +46,31 @@ cd teamcity-slack-reporter
 pip install -r requirements.txt
 ```
 
+Или с поддержкой .env файла:
+
+```bash
+pip install -r requirements.txt python-dotenv
+```
+
 ### 3. Настройка Slack Bot
 
-1. Создайте Slack App: https://api.slack.com/apps
-2. Добавьте Bot User
-3. Установите следующие Bot Token Scopes:
-   - `chat:write`
-   - `chat:write.public`
+1. Перейдите на https://api.slack.com/apps
+2. Создайте новое приложение (Create New App)
+3. В разделе "OAuth & Permissions" добавьте Bot Token Scopes:
+   - `chat:write` - для отправки сообщений
+   - `channels:read` - для доступа к публичным каналам
+   - `groups:read` - для доступа к приватным каналам
 4. Установите приложение в workspace
-5. Скопируйте Bot User OAuth Token (начинается с `xoxb-`)
+5. Скопируйте "Bot User OAuth Token" (начинается с `xoxb-`)
+6. Добавьте бота в нужные каналы
 
-### 4. Настройка TeamCity токена
+### 4. Настройка Asana Integration
+
+1. Перейдите на https://app.asana.com/0/my-apps
+2. Создайте Personal Access Token
+3. Скопируйте токен для использования
+
+### 5. Настройка TeamCity Token
 
 1. Войдите в TeamCity
 2. Перейдите в Profile → Access Tokens
@@ -51,135 +78,218 @@ pip install -r requirements.txt
 
 ## ⚙️ Конфигурация
 
-### Environment переменные
+### Environment Variables
+
+Создайте файл `.env` на основе `.env.example`:
 
 ```bash
-export TEAMCITY_URL=https://teamcity.company.com
-export TEAMCITY_TOKEN=your_teamcity_token_here
-export SLACK_BOT_TOKEN=xoxb-your-slack-bot-token
+cp .env.example .env
 ```
 
-### Файл config.yaml
+Заполните переменные:
 
-Отредактируйте `config/config.yaml`:
+```bash
+# TeamCity
+TEAMCITY_URL=https://teamcity.your-company.com
+TEAMCITY_TOKEN=your_teamcity_token
+
+# Slack
+SLACK_BOT_TOKEN=xoxb-your-bot-token
+
+# Asana (optional)
+ASANA_ACCESS_TOKEN=your_asana_token
+```
+
+### config/config.yaml
+
+Настройте проекты, секции и маппинги:
 
 ```yaml
 teamcity:
   builds:
-    - group: "Название группы"
+    - group: "Build Group Name"
       configurations:
-        - id: "BuildConfigurationId"  # ID из TeamCity
-          name: "Отображаемое имя"
-          branches: ["master", "develop"]  # Ветки для мониторинга
+        - id: "BuildConfigId"
+          name: "Display Name"
+          branches: ["branch-name"]
 
 slack:
   channels:
-    - "#channel-name"
-  report_title: "Заголовок отчета"
+    - "#your-channel"
+  report_title: "Daily Build Status Report"
+
+asana:
+  project_gid: "1234567890"  # Из URL проекта Asana
+  project_name: "Issues Tracker"
+  enabled: true
+  exclude_completed: true
+  
+  # Маппинг секций на билды
+  section_to_build_mapping:
+    "Section Name": "Build Display Name"
+    "Another Section": "Another Build"
 ```
 
-## 🚀 Запуск
+## 🏃 Запуск
 
-### Локальный запуск
+### Тестирование компонентов
 
 ```bash
-cd src
-python main.py
+python test_components.py
 ```
 
-### Настройка в TeamCity
+### Запуск отчета
 
-1. Создайте новую Build Configuration
-2. Добавьте VCS Root (этот репозиторий)
-3. Добавьте Build Step:
-
-```
-Runner Type: Command Line
-Working directory: src
-Script: |
-  pip install -r ../requirements.txt
-  python main.py
+```bash
+python src/main.py
 ```
 
-4. Добавьте Parameters:
-   - `env.TEAMCITY_URL` = %teamcity.serverUrl%
-   - `env.TEAMCITY_TOKEN` = <your-token> (тип: password)
-   - `env.SLACK_BOT_TOKEN` = <slack-token> (тип: password)
+### Запуск через Docker
 
-5. Настройте Schedule Trigger:
-   - Daily at: 09:00
-   - Time zone: Your timezone
+```dockerfile
+FROM python:3.10-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+CMD ["python", "src/main.py"]
+```
+
+```bash
+docker build -t teamcity-slack-reporter .
+docker run --env-file .env teamcity-slack-reporter
+```
 
 ## 📊 Формат отчета в Slack
 
-Отчет включает:
-- 📊 Заголовок с датой и временем
-- Группировку сборок по категориям
-- Для каждой сборки:
-  - ✅/❌/🔄 Статус последней сборки
-  - 📅 Дата и время последней сборки
-  - ✅ Дата последней успешной сборки
-  - 🌳 Ветка
-  - 🔗 Ссылка на сборку в TeamCity
+### TeamCity Section
+```
+📊 Daily Build Status Report
+Generated: 2025-10-02 15:30 UTC
+─────────────────────────────
+Run Merge ✅ 5/5
 
-## 🔧 Расширение функционала
-
-### Добавление новых сборок
-
-Просто добавьте новую конфигурацию в `config/config.yaml`:
-
-```yaml
-- id: "NewBuildId"
-  name: "New Build"
-  branches: ["master", "feature/*"]
+✅ Fishdom `tmp/tech/vso-integration` →TC
+✅ Last build: #90 10-01 02:08 17h ago | Success: 10-01 02:08
 ```
 
-### Добавление новых каналов
+### Asana Section
+```
+🔧 Build Issues Tracker - Issues Status
+Total: 45 | Open: 32 | Completed: ✅ 13 | Overdue: 🔴 3 | Unassigned: ⚠️ 8 | Stale: 🚨 5
 
-Добавьте канал в список `channels` в конфигурации:
+📊 Tasks by Tech Project:
+📌 Fishdom: 12/15 open (3 unassigned)
+✅ GardenScapes: 0/8 open
+⚠️ Homescapes: 7/10 open (2 unassigned)
 
-```yaml
-channels:
-  - "#existing-channel"
-  - "#new-channel"
+🚨 Stale Tasks (need attention):
+• Fix API timeout issue (Fishdom) [Merge Section] - 3 days old
+• Investigate build failure (Homescapes) [Bundle Section] - 2 days old
+
+⏰ Time-sensitive Tasks:
+🔴 Database migration script (John Doe) - Due: Oct 1
+⚠️ Update dependencies (Jane Smith) - Due: Oct 3
 ```
 
-## 📝 Логирование
+## 🔄 Настройка в TeamCity
 
-Все логи выводятся в stdout, что позволяет их видеть в TeamCity Build Log.
+### Создание Build Configuration
 
-Уровни логирования:
-- INFO: Нормальная работа
-- WARNING: Некритичные проблемы
-- ERROR: Ошибки, требующие внимания
+1. Создайте новый Build Configuration
+2. Добавьте VCS Root с репозиторием
+3. Настройте Build Steps:
+
+```bash
+# Step 1: Install Dependencies
+pip install -r requirements.txt
+
+# Step 2: Run Reporter
+python src/main.py
+```
+
+### Настройка расписания
+
+1. Перейдите в Triggers
+2. Добавьте Schedule Trigger
+3. Cron expression: `0 0 9 * * ?` (ежедневно в 9:00)
+
+### Parameters
+
+```
+env.TEAMCITY_URL = %teamcity.serverUrl%
+env.TEAMCITY_TOKEN = <token> (тип: password)
+env.SLACK_BOT_TOKEN = <token> (тип: password)
+env.ASANA_ACCESS_TOKEN = <token> (тип: password)
+```
 
 ## 🐛 Отладка
 
-Для детальной отладки можно изменить уровень логирования в `main.py`:
+### Debug режим
+
+В `src/main.py`:
 
 ```python
-logging.basicConfig(level=logging.DEBUG, ...)
+logging.basicConfig(
+    level=logging.DEBUG,  # Вместо INFO
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 ```
 
-## 🤝 Troubleshooting
+### Проверка отдельных компонентов
 
-### "TEAMCITY_TOKEN environment variable is required"
-Убедитесь, что переменная окружения установлена правильно.
+```python
+python test_components.py
+```
 
-### "Failed to connect to TeamCity"
-- Проверьте URL TeamCity
-- Проверьте валидность токена
-- Проверьте сетевую доступность
+## 📝 Структура проекта
 
-### "Failed to send to channel"
-- Проверьте, что бот добавлен в канал
-- Проверьте права бота (chat:write)
-- Проверьте правильность имени канала (с #)
+```
+teamcity-slack-reporter/
+├── src/
+│   ├── main.py                # Главный файл
+│   ├── teamcity_client.py     # TeamCity API клиент
+│   ├── asana_client.py        # Asana API клиент
+│   └── slack_reporter.py      # Slack форматирование и отправка
+├── config/
+│   └── config.yaml            # Конфигурация
+├── test_components.py         # Тестирование компонентов
+├── requirements.txt           # Зависимости
+├── .env.example              # Пример переменных окружения
+├── Dockerfile                # Docker образ
+└── README.md                 # Документация
+```
+
+## 🎯 Особенности Asana интеграции
+
+### Stale Tasks
+Задачи считаются "stale" если:
+- Созданы более 1 дня назад
+- Не имеют исполнителя
+- Находятся в начальном статусе (Todo/Backlog)
+
+### Tech Project Field
+Автоматически извлекается из custom fields Asana для группировки задач по техническим проектам.
+
+### Section Mapping
+Секции в Asana можно связать с конкретными билдами TeamCity через конфигурацию.
+
+## 🤝 Contributing
+
+1. Fork репозиторий
+2. Создайте feature branch
+3. Commit изменения
+4. Push в branch
+5. Создайте Pull Request
 
 ## 📄 Лицензия
 
-MIT
+MIT License
 
-## 👨‍💻 Автор
+## 👥 Поддержка
 
-TeamCity Slack Reporter
+При возникновении вопросов создайте Issue в репозитории.

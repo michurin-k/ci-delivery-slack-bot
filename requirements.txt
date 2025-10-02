@@ -2,3 +2,4 @@ requests==2.31.0
 slack-sdk==3.23.0
 PyYAML==6.0.1
 python-dateutil==2.8.2
+asana==5.0.0

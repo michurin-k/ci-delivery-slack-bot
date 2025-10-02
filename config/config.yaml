@@ -35,10 +35,40 @@ teamcity:
         - id: "Zagrava_PocketFishdom_Vso_RunPreIntegrationBundle"
           name: "AquaMatch"
           branches: [ "tmp/tech/vso-integration-2025.3" ]
+
 slack:
   # Каналы для отправки отчетов
   channels:
     - "#ci-pd-test-ch"
   
   # Заголовок отчета
-  report_title: "Daily Build Status Report"
+  report_title: "Pre Integration Daily Status"
+
+asana:
+  # Проект для мониторинга задач
+  # Project GID можно получить из URL: https://app.asana.com/0/PROJECT_GID/list
+  project_gid: "1210975005858552"
+  project_name: "Build Issues Tracker"
+  
+  # Включить ли секцию Asana в отчет
+  enabled: true
+  
+  # Исключать завершенные задачи из статистики
+  exclude_completed: true
+  
+  # Маппинг секций Asana на билды TeamCity
+  # Ключ - название секции в Asana, значение - название билда для отображения
+  section_to_build_mapping:
+    "FD::Проблемы сборки": "Fishdom_Vso_RunPreIntegrationBundle"
+    "GS::Проблемы сборки": "GardenScapes_GardenscapesV2_Vso_RunPreIntegrationBundle"
+    "HS::Проблемы сборки": "Homescapes_Vso_RunPreIntegrationBundle"
+    "TS::Проблемы сборки": "Township_Vso_RunPreIntegrationBundle"
+    "AM::Проблемы сборки": "Zagrava_PocketFishdom_Vso_RunPreIntegrationBundle"
+    "General Issues": "General"
+    "To Do": "Backlog"
+    "In Progress": "In Progress"
+    "Done": "Completed"
+  
+  # Названия полей для извлечения из custom fields
+  tech_project_field_name: "Tech Project"  # Название поля с техническим проектом
+  priority_field_name: "Priority VSO"  # Название поля с приоритетом
