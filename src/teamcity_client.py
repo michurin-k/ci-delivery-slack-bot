@@ -19,10 +19,13 @@ class BuildStatus:
     group: str
     status: str
     branch: str
-    last_build_date: datetime
+    last_build_date: Optional[datetime]
     last_success_date: Optional[datetime]
     build_url: str
     build_number: str
+    # Additional info about builds on other branches
+    has_recent_builds_other_branch: bool = False
+    latest_other_branch: Optional[str] = None
 
 
 class TeamCityClient:
@@ -45,7 +48,12 @@ class TeamCityClient:
         try:
             response = self.session.get(url, params=params, timeout=30)
             response.raise_for_status()
-            return response.json()
+            result = response.json()
+            # Log the request for debugging
+            if self.logger.isEnabledFor(logging.DEBUG):
+                self.logger.debug(f"Request: {url} with params: {params}")
+                self.logger.debug(f"Response: {result}")
+            return result
         except requests.exceptions.RequestException as e:
             self.logger.error(f"TeamCity API request failed: {e}")
             return None
@@ -53,24 +61,61 @@ class TeamCityClient:
     def get_build_status(self, config_id: str, branch: str, config_name: str, group: str) -> Optional[BuildStatus]:
         """Get build status for specified configuration and branch"""
         
-        # Get last build for branch
+        # Get last build for branch (ANY status, not just successful)
         branch_locator = f"branch:{branch}" if branch != "master" else "branch:default:any"
         
-        # Fetch last build
+        # Fetch last build with ANY status for the specified branch
         endpoint = f"buildTypes/id:{config_id}/builds"
         params = {
-            'locator': f'{branch_locator},count:1',
+            'locator': f'{branch_locator},count:1',  # Get last build regardless of status
             'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
         }
         
         data = self._make_request(endpoint, params)
+        
+        # Check if there are recent builds on other branches
+        has_recent_other = False
+        latest_other_branch = None
+        
+        # Get the most recent build regardless of branch
+        recent_params = {
+            'locator': 'count:1',
+            'fields': 'build(id,number,status,finishDate,branchName,webUrl)'
+        }
+        recent_data = self._make_request(endpoint, recent_params)
+        
+        if recent_data and 'build' in recent_data and len(recent_data['build']) > 0:
+            recent_build = recent_data['build'][0]
+            recent_branch = recent_build.get('branchName', 'master')
+            
+            # Check if the most recent build is on a different branch
+            if recent_branch != branch:
+                has_recent_other = True
+                latest_other_branch = recent_branch
+        
+        # If no builds found for the specified branch
         if not data or 'build' not in data or len(data['build']) == 0:
             self.logger.warning(f"No builds found for {config_id} on branch {branch}")
-            return None
+            
+            # Return a status with NO_BUILDS indicator
+            return BuildStatus(
+                build_id="none",
+                config_id=config_id,
+                config_name=config_name,
+                group=group,
+                status="NO_BUILDS",
+                branch=branch,
+                last_build_date=None,
+                last_success_date=None,
+                build_url=f"{self.base_url}/buildConfiguration/{config_id}",
+                build_number="N/A",
+                has_recent_builds_other_branch=has_recent_other,
+                latest_other_branch=latest_other_branch
+            )
         
         last_build = data['build'][0]
         
-        # Get last successful build
+        # Get last successful build for the branch
         success_params = {
             'locator': f'{branch_locator},status:SUCCESS,count:1',
             'fields': 'build(finishDate)'
@@ -89,12 +134,14 @@ class TeamCityClient:
             config_id=config_id,
             config_name=config_name,
             group=group,
-            status=last_build['status'],
+            status=last_build.get('status', 'UNKNOWN'),
             branch=last_build.get('branchName', branch),
             last_build_date=self._parse_date(last_build.get('finishDate', '')),
             last_success_date=last_success_date,
-            build_url=last_build.get('webUrl', ''),
-            build_number=last_build.get('number', 'N/A')
+            build_url=last_build.get('webUrl', f"{self.base_url}/buildConfiguration/{config_id}"),
+            build_number=last_build.get('number', 'N/A'),
+            has_recent_builds_other_branch=has_recent_other,
+            latest_other_branch=latest_other_branch
         )
     
     def _parse_date(self, date_str: str) -> Optional[datetime]:

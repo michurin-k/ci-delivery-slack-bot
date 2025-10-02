@@ -106,9 +106,20 @@ class SlackReporter:
     def _get_group_summary(self, statuses: List[BuildStatus]) -> str:
         """Get a summary of statuses for a group"""
         success_count = sum(1 for s in statuses if s.status == 'SUCCESS')
+        failed_count = sum(1 for s in statuses if s.status in ['FAILURE', 'ERROR'])
+        no_builds_count = sum(1 for s in statuses if s.status == 'NO_BUILDS')
         total_count = len(statuses)
         
-        if success_count == total_count:
+        # Adjust the display based on what we have
+        if no_builds_count > 0:
+            active_count = total_count - no_builds_count
+            if success_count == active_count and active_count > 0:
+                return f"✅ _{success_count}/{total_count}_"
+            elif failed_count > 0:
+                return f"❌ _{success_count}/{total_count}_"
+            else:
+                return f"⚠️ _{success_count}/{total_count}_"
+        elif success_count == total_count:
             return f"✅ _{total_count}/{total_count}_"
         elif success_count == 0:
             return f"❌ _0/{total_count}_"
@@ -121,6 +132,20 @@ class SlackReporter:
         
         # Status emoji for build name
         name_emoji = self._get_status_emoji(status.status)
+        
+        # Handle NO_BUILDS status specially
+        if status.status == 'NO_BUILDS':
+            no_builds_text = f"⚪ *{status.config_name}* `{status.branch}` - _No builds found_"
+            if status.has_recent_builds_other_branch and status.latest_other_branch:
+                no_builds_text += f" _(recent build on {status.latest_other_branch})_"
+            blocks.append({
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": no_builds_text
+                }
+            })
+            return blocks
         
         # Format build time and check if recent (< 24 hours)
         last_build_str = 'Never'
@@ -142,7 +167,10 @@ class SlackReporter:
                 build_is_recent = True
             else:
                 days_ago = int(hours_ago / 24)
-                build_time_ago = f"️:exclamation:{days_ago}d"
+                if days_ago > 7:
+                    build_time_ago = f"⚠️{days_ago}d"  # Warning for old builds
+                else:
+                    build_time_ago = f"{days_ago}d"
         
         # Format success time
         last_success_str = 'Never'
@@ -161,7 +189,10 @@ class SlackReporter:
                 success_time_ago = f"{hours_ago}h ago"
             else:
                 days_ago = int(hours_ago / 24)
-                success_time_ago = f":exclamation:{days_ago}d ago"
+                if days_ago > 7:
+                    success_time_ago = f"⚠️{days_ago}d ago"  # Warning for old success
+                else:
+                    success_time_ago = f"{days_ago}d ago"
             # Check if last build equals last success
             # if status.last_build_date and status.last_success_date:
             #     time_diff_builds = abs((status.last_build_date - status.last_success_date).total_seconds())
@@ -204,7 +235,7 @@ class SlackReporter:
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": f"{name_emoji} *{status.config_name}* {build_line}{success_line}"
+                "text": f"{name_emoji} *{status.config_name}* {build_line}{success_line} {teamcity_link}"
             }
         })
         
